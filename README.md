@@ -143,7 +143,7 @@ TernaryLRSchedule      — discrete increase/stay/decrease scheduler
 
 ## Status
 
-- **15 tests passing.** Basic descent convergence on x², sign update correctness, momentum accumulation and direction persistence through gradient sign changes, SignAdam matching manual calculation, bias correction verification, weight ternarization distribution preservation, scale factor correctness, MaxScaled threshold strategy, sparsity computation, LR schedule increase/decrease/bounds.
+- **22 tests passing.** Basic descent convergence on x², sign update correctness, momentum accumulation and direction persistence through gradient sign changes (hand-derived exact-value check), SignAdam matching manual calculation, bias correction verification, second-moment tracking, weight ternarization distribution preservation, scale factor correctness, MaxScaled threshold strategy, all-zero scale edge case, sparsity computation, LR schedule increase/decrease/bounds, plus length-mismatch error-path coverage for all three optimizers.
 - **Functional for research and small-scale training.** The optimizers are correct and converge on simple objectives.
 - **Known gaps:**
   - No parameter groups (can't set per-layer learning rates)

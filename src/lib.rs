@@ -544,4 +544,85 @@ mod tests {
             params[1]
         );
     }
+
+    // ── Coverage for previously-untested public API, error paths, and edges ──
+
+    #[test]
+    fn test_ternary_params_api() {
+        let p = TernaryParams::new(vec![1.5, -0.2, 0.0, -2.0]);
+        assert_eq!(p.len(), 4);
+        assert!(!p.is_empty());
+
+        // ternarize with threshold 0.5: strict > → +1, strict < -0.5 → -1, else 0
+        let t = p.ternarize(0.5);
+        assert_eq!(t, vec![1.0, 0.0, 0.0, -1.0]);
+
+        let empty = TernaryParams::new(vec![]);
+        assert!(empty.is_empty());
+        assert_eq!(empty.len(), 0);
+        assert!(empty.ternarize(0.5).is_empty());
+    }
+
+    #[test]
+    fn test_ternary_params_ternarize_boundary() {
+        // At exactly ±threshold the value maps to 0 (strict inequalities);
+        // just beyond the threshold maps to ±1.
+        let p = TernaryParams::new(vec![0.5, -0.5, 0.6, -0.6]);
+        assert_eq!(p.ternarize(0.5), vec![0.0, 0.0, 1.0, -1.0]);
+    }
+
+    #[test]
+    #[should_panic(expected = "left == right")]
+    fn test_ternary_gd_step_panics_on_length_mismatch() {
+        let opt = TernaryGD::new(0.1);
+        let mut params = vec![1.0, 2.0, 3.0];
+        let grad = vec![0.5, 0.5]; // shorter than params
+        opt.step(&mut params, &grad);
+    }
+
+    #[test]
+    #[should_panic(expected = "left == right")]
+    fn test_ternary_momentum_step_panics_on_length_mismatch() {
+        let mut opt = TernaryMomentum::new(2, 0.1, 0.9);
+        let mut params = vec![1.0, 2.0];
+        let grad = vec![0.5]; // shorter than params
+        opt.step(&mut params, &grad);
+    }
+
+    #[test]
+    #[should_panic(expected = "left == right")]
+    fn test_ternary_adam_step_panics_on_length_mismatch() {
+        let mut opt = TernaryAdam::new(2, 0.1);
+        let mut params = vec![1.0, 2.0];
+        let grad = vec![0.5, 0.5, 0.5]; // longer than params
+        opt.step(&mut params, &grad);
+    }
+
+    #[test]
+    fn test_ternarize_weights_all_zero_scale() {
+        // All weights within threshold → ternary all 0 → denominator == 0
+        // → scale 0.0 (the `else` branch of the optimal-scale computation,
+        // previously unexercised).
+        let weights = vec![0.1, -0.1, 0.05];
+        let (ternary, scale) = ternarize_weights(&weights, &TernarizeStrategy::Fixed(0.5));
+        assert_eq!(ternary, vec![0.0, 0.0, 0.0]);
+        assert_eq!(scale, 0.0);
+    }
+
+    #[test]
+    fn test_sign_adam_second_moment_tracked() {
+        // The README states the second moment v is "tracked" identically to Adam
+        // but never scales the step. Verify v is actually computed (previously
+        // never asserted). Hand calc, step 1, g=3.0, beta2=0.999:
+        //   v = beta2*0 + (1-beta2)*g^2 = 0.001 * 9 = 0.009
+        let mut opt = TernaryAdam::new(1, 1.0).with_betas(0.9, 0.999);
+        let mut params = vec![5.0];
+        opt.step(&mut params, &[3.0]);
+        assert!(
+            (opt.v[0] - 0.009).abs() < 1e-12,
+            "second moment v should be 0.001*9 = 0.009, got {}",
+            opt.v[0]
+        );
+        assert_eq!(opt.t, 1);
+    }
 }
