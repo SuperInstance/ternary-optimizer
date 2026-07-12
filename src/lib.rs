@@ -344,6 +344,16 @@ mod tests {
 
     #[test]
     fn test_momentum_accumulates_direction() {
+        // Hand-verified worked example: beta=0.9, lr=1.0, constant grad g=2.0,
+        // 5 steps starting from params=[10.0], momentum=[0.0].
+        //
+        // Update rule:  m <- beta*m + g ;  theta <- theta - lr*sign(m)
+        // Closed form for momentum after n steps (geometric series):
+        //   m_n = g * (1 - beta^n) / (1 - beta)
+        //   m_5 = 2.0 * (1 - 0.9^5) / 0.1 = 2.0 * 4.0951 = 8.1902
+        // Since m > 0 at every step, sign(m) = +1, so each step subtracts
+        // exactly lr = 1.0 (all values are exact in f64):
+        //   theta_5 = 10.0 - 5 * 1.0 = 5.0
         let mut opt = TernaryMomentum::new(1, 1.0, 0.9);
         let mut params = vec![10.0];
 
@@ -353,18 +363,14 @@ mod tests {
             opt.step(&mut params, &grad);
         }
 
-        // After 5 steps of positive gradient, momentum should be accumulated
-        // momentum after step 5: 0.9^4*0.9*2 + 0.9^3*2 + ... + 2
-        // All updates are -1.0 * lr * sign(momentum) = -1.0 since momentum stays positive
-        // param = 10 - 5 = 5
-        assert!(
-            params[0] < 10.0,
-            "params should have decreased: {}",
+        assert_eq!(
+            params[0], 5.0,
+            "exact param after 5 unit steps, got {}",
             params[0]
         );
         assert!(
-            opt.momentum[0] > 0.0,
-            "momentum should be positive: {}",
+            (opt.momentum[0] - 8.1902).abs() < 1e-9,
+            "momentum should match the geometric series 8.1902, got {}",
             opt.momentum[0]
         );
     }

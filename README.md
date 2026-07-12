@@ -77,7 +77,7 @@ for _ in 0..100 {
 // ── Weight ternarization ──
 let weights = vec![0.8, -0.9, 0.1, -0.05, 0.95, -0.3];
 let (ternary, scale) = ternarize_weights(&weights, &TernarizeStrategy::Fixed(0.5));
-// ternary: [1, -1, 0, 0, 1, 0], scale ≈ 0.87
+// ternary: [1, -1, 0, 0, 1, 0], scale ≈ 0.883
 
 let (ternary2, scale2) = ternarize_weights(
     &weights,
