@@ -227,8 +227,15 @@ pub fn ternarize_weights(weights: &[f64], strategy: &TernarizeStrategy) -> (Vec<
     (ternary, scale)
 }
 
-/// Compute the fraction of weights that are preserved (non-zero) after ternarization.
+/// Compute the sparsity of a ternary vector: the fraction of elements that
+/// are zero after ternarization (0.0 = fully dense, 1.0 = all zeros).
+///
+/// Returns 0.0 for an empty slice, avoiding a silent `0.0 / 0.0 = NaN` that
+/// would propagate into downstream comparisons.
 pub fn ternarization_sparsity(ternary: &[f64]) -> f64 {
+    if ternary.is_empty() {
+        return 0.0;
+    }
     let zeros = ternary.iter().filter(|&&v| v == 0.0).count();
     zeros as f64 / ternary.len() as f64
 }
@@ -466,8 +473,24 @@ mod tests {
 
     #[test]
     fn test_sparsity() {
+        // sparsity = fraction of zeros (not non-zeros): 2 zeros of 5 = 0.4
         let ternary = vec![1.0, -1.0, 0.0, 0.0, 1.0];
         assert!((ternarization_sparsity(&ternary) - 0.4).abs() < 1e-10);
+
+        // boundaries: fully dense → 0.0, fully sparse → 1.0
+        assert!(
+            (ternarization_sparsity(&[1.0, -1.0, 1.0]) - 0.0).abs() < 1e-10,
+            "fully dense should be 0.0"
+        );
+        assert!(
+            (ternarization_sparsity(&[0.0, 0.0, 0.0]) - 1.0).abs() < 1e-10,
+            "all zeros should be 1.0"
+        );
+
+        // empty input must not be NaN: returns 0.0 (0 of 0 elements are zero)
+        let s = ternarization_sparsity(&[]);
+        assert!(s == 0.0, "empty sparsity should be 0.0, got {}", s);
+        assert!(!s.is_nan());
     }
 
     #[test]
