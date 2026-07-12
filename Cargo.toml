@@ -5,6 +5,3 @@ name = "ternary-optimizer"
 version = "0.1.0"
 license = "MIT"
 edition = "2021"
-
-[dependencies]
-ternary-types = { git = "https://github.com/SuperInstance/ternary-types.git", features = ["std"] }
