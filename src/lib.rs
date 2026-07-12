@@ -6,7 +6,6 @@
 //! inspired by SignSGD, ternary weight networks, and ultra-low-precision training.
 //! Gradients are reduced to their sign, and updates are ternary-valued.
 
-
 /// A parameter vector with full-precision storage that can be ternarized.
 #[derive(Clone, Debug)]
 pub struct TernaryParams {
@@ -28,22 +27,33 @@ impl TernaryParams {
 
     /// Ternarize parameters to {-1, 0, +1} with the given threshold.
     pub fn ternarize(&self, threshold: f64) -> Vec<f64> {
-        self.data.iter().map(|&v| ternarize_value(v, threshold)).collect()
+        self.data
+            .iter()
+            .map(|&v| ternarize_value(v, threshold))
+            .collect()
     }
 }
 
 /// Extract the sign of a gradient value: -1.0, 0.0, or +1.0.
 pub fn sign(v: f64) -> f64 {
-    if v > 0.0 { 1.0 }
-    else if v < 0.0 { -1.0 }
-    else { 0.0 }
+    if v > 0.0 {
+        1.0
+    } else if v < 0.0 {
+        -1.0
+    } else {
+        0.0
+    }
 }
 
 /// Ternarize a single value to {-1, 0, +1} based on threshold.
 pub fn ternarize_value(v: f64, threshold: f64) -> f64 {
-    if v > threshold { 1.0 }
-    else if v < -threshold { -1.0 }
-    else { 0.0 }
+    if v > threshold {
+        1.0
+    } else if v < -threshold {
+        -1.0
+    } else {
+        0.0
+    }
 }
 
 /// Compute ternary gradient: element-wise sign of the gradient.
@@ -131,9 +141,9 @@ pub struct TernaryAdam {
     pub beta1: f64,
     pub beta2: f64,
     pub epsilon: f64,
-    pub m: Vec<f64>,  // first moment
-    pub v: Vec<f64>,  // second moment
-    pub t: u64,       // timestep
+    pub m: Vec<f64>, // first moment
+    pub v: Vec<f64>, // second moment
+    pub t: u64,      // timestep
 }
 
 impl TernaryAdam {
@@ -199,14 +209,20 @@ pub fn ternarize_weights(weights: &[f64], strategy: &TernarizeStrategy) -> (Vec<
         }
     };
 
-    let ternary: Vec<f64> = weights.iter().map(|&w| ternarize_value(w, threshold)).collect();
+    let ternary: Vec<f64> = weights
+        .iter()
+        .map(|&w| ternarize_value(w, threshold))
+        .collect();
 
     // Compute optimal scale factor: minimize ||W - s * T||²
     // s = sum(W_i * T_i) / sum(T_i * T_i)
-    let numerator: f64 = weights.iter().zip(ternary.iter())
-        .map(|(w, t)| w * t).sum();
+    let numerator: f64 = weights.iter().zip(ternary.iter()).map(|(w, t)| w * t).sum();
     let denominator: f64 = ternary.iter().map(|t| t * t).sum();
-    let scale = if denominator > 0.0 { numerator / denominator } else { 0.0 };
+    let scale = if denominator > 0.0 {
+        numerator / denominator
+    } else {
+        0.0
+    };
 
     (ternary, scale)
 }
@@ -273,7 +289,7 @@ impl TernaryLRSchedule {
                 self.lr = new_lr;
                 return (LRAdjustment::Increase, self.lr);
             }
-            return (LRAdjustment::Stay, self.lr);
+            (LRAdjustment::Stay, self.lr)
         } else {
             self.bad_steps += 1;
             if self.bad_steps >= self.patience {
@@ -283,9 +299,8 @@ impl TernaryLRSchedule {
                     self.lr = new_lr;
                     return (LRAdjustment::Decrease, self.lr);
                 }
-                return (LRAdjustment::Stay, self.lr);
             }
-            return (LRAdjustment::Stay, self.lr);
+            (LRAdjustment::Stay, self.lr)
         }
     }
 }
@@ -311,7 +326,11 @@ mod tests {
         }
 
         // Should converge near 0 (may oscillate around it)
-        assert!(params.data[0].abs() < 1.0, "should converge, got {}", params.data[0]);
+        assert!(
+            params.data[0].abs() < 1.0,
+            "should converge, got {}",
+            params.data[0]
+        );
     }
 
     #[test]
@@ -338,8 +357,16 @@ mod tests {
         // momentum after step 5: 0.9^4*0.9*2 + 0.9^3*2 + ... + 2
         // All updates are -1.0 * lr * sign(momentum) = -1.0 since momentum stays positive
         // param = 10 - 5 = 5
-        assert!(params[0] < 10.0, "params should have decreased: {}", params[0]);
-        assert!(opt.momentum[0] > 0.0, "momentum should be positive: {}", opt.momentum[0]);
+        assert!(
+            params[0] < 10.0,
+            "params should have decreased: {}",
+            params[0]
+        );
+        assert!(
+            opt.momentum[0] > 0.0,
+            "momentum should be positive: {}",
+            opt.momentum[0]
+        );
     }
 
     #[test]
@@ -348,11 +375,11 @@ mod tests {
 
         // Build positive momentum
         let mut params = vec![0.0];
-        opt.step(&mut params, &vec![1.0]);
+        opt.step(&mut params, &[1.0]);
         assert_eq!(params[0], -1.0); // sign(0.5*0 + 1) = +1, so param decreases
 
         // Now negative gradient, but momentum still positive
-        opt.step(&mut params, &vec![-0.3]);
+        opt.step(&mut params, &[-0.3]);
         // momentum = 0.5*1.0 + (-0.3) = 0.2, still positive
         assert_eq!(params[0], -2.0); // still moving in the same direction
     }
@@ -363,7 +390,7 @@ mod tests {
         let mut params = vec![5.0];
 
         // With β1=0: m = (1-0)*grad = grad; m_hat = grad/1 = grad
-        opt.step(&mut params, &vec![3.0]);
+        opt.step(&mut params, &[3.0]);
         assert_eq!(params[0], 4.0); // 5 - 1*sign(3) = 4
     }
 
@@ -373,7 +400,7 @@ mod tests {
         let mut params = vec![5.0];
 
         // Step 1: m = 0.9*0 + 0.1*3 = 0.3, m_hat = 0.3/(1-0.9) = 3.0
-        opt.step(&mut params, &vec![3.0]);
+        opt.step(&mut params, &[3.0]);
         assert_eq!(params[0], 4.0); // 5 - sign(3.0) = 4
 
         // Verify internal state
@@ -384,13 +411,15 @@ mod tests {
     #[test]
     fn test_ternarization_preserves_distribution() {
         // Create weights with known distribution: ~1/3 each of {-1, 0, +1} range
-        let weights: Vec<f64> = (0..300).map(|i| {
-            match i % 3 {
-                0 => 0.9,   // should become +1
-                1 => -0.9,  // should become -1
-                _ => 0.1,   // should become 0 (with threshold 0.5)
-            }
-        }).collect();
+        let weights: Vec<f64> = (0..300)
+            .map(|i| {
+                match i % 3 {
+                    0 => 0.9,  // should become +1
+                    1 => -0.9, // should become -1
+                    _ => 0.1,  // should become 0 (with threshold 0.5)
+                }
+            })
+            .collect();
 
         let (ternary, _scale) = ternarize_weights(&weights, &TernarizeStrategy::Fixed(0.5));
 
@@ -419,15 +448,13 @@ mod tests {
     #[test]
     fn test_max_scaled_ternarization() {
         let weights = vec![10.0, -10.0, 1.0, -1.0, 0.0];
-        let (ternary, _scale) = ternarize_weights(
-            &weights,
-            &TernarizeStrategy::MaxScaled { alpha: 0.1 },
-        );
+        let (ternary, _scale) =
+            ternarize_weights(&weights, &TernarizeStrategy::MaxScaled { alpha: 0.1 });
         // threshold = 0.1 * 10 = 1.0
-        assert_eq!(ternary[0], 1.0);   // 10 > 1.0
-        assert_eq!(ternary[1], -1.0);  // -10 < -1.0
-        assert_eq!(ternary[2], 0.0);   // 1.0 == threshold → not strictly greater
-        assert_eq!(ternary[3], 0.0);   // -1.0 == -threshold → not strictly less
+        assert_eq!(ternary[0], 1.0); // 10 > 1.0
+        assert_eq!(ternary[1], -1.0); // -10 < -1.0
+        assert_eq!(ternary[2], 0.0); // 1.0 == threshold → not strictly greater
+        assert_eq!(ternary[3], 0.0); // -1.0 == -threshold → not strictly less
         assert_eq!(ternary[4], 0.0);
     }
 
@@ -500,7 +527,15 @@ mod tests {
             opt.step(&mut params, &grad);
         }
 
-        assert!(params[0].abs() < 2.0, "param[0] should converge, got {}", params[0]);
-        assert!(params[1].abs() < 2.0, "param[1] should converge, got {}", params[1]);
+        assert!(
+            params[0].abs() < 2.0,
+            "param[0] should converge, got {}",
+            params[0]
+        );
+        assert!(
+            params[1].abs() < 2.0,
+            "param[1] should converge, got {}",
+            params[1]
+        );
     }
 }
