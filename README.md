@@ -77,7 +77,7 @@ for _ in 0..100 {
 // ── Weight ternarization ──
 let weights = vec![0.8, -0.9, 0.1, -0.05, 0.95, -0.3];
 let (ternary, scale) = ternarize_weights(&weights, &TernarizeStrategy::Fixed(0.5));
-// ternary: [1, -1, 0, 0, 1, 0], scale ≈ 0.87
+// ternary: [1, -1, 0, 0, 1, 0], scale ≈ 0.883
 
 let (ternary2, scale2) = ternarize_weights(
     &weights,
@@ -143,7 +143,7 @@ TernaryLRSchedule      — discrete increase/stay/decrease scheduler
 
 ## Status
 
-- **15 tests passing.** Basic descent convergence on x², sign update correctness, momentum accumulation and direction persistence through gradient sign changes, SignAdam matching manual calculation, bias correction verification, weight ternarization distribution preservation, scale factor correctness, MaxScaled threshold strategy, sparsity computation, LR schedule increase/decrease/bounds.
+- **22 tests passing.** Basic descent convergence on x², sign update correctness, momentum accumulation and direction persistence through gradient sign changes (hand-derived exact-value check), SignAdam matching manual calculation, bias correction verification, second-moment tracking, weight ternarization distribution preservation, scale factor correctness, MaxScaled threshold strategy, all-zero scale edge case, sparsity computation, LR schedule increase/decrease/bounds, plus length-mismatch error-path coverage for all three optimizers.
 - **Functional for research and small-scale training.** The optimizers are correct and converge on simple objectives.
 - **Known gaps:**
   - No parameter groups (can't set per-layer learning rates)
