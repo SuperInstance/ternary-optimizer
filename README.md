@@ -168,3 +168,11 @@ TernaryLRSchedule      — discrete increase/stay/decrease scheduler
 ## License
 
 MIT
+
+## Proving ground
+
+Measured on the ProArt proving ground, 2026-12-29:
+
+- cargo test on ProArt (CARGO_BUILD_JOBS=2): 22 passed, 0 failed.
+- cargo clippy --all-targets: rc=0, 0 warning lines.
+- no example/bench in repo; test counts above are the measured record.
